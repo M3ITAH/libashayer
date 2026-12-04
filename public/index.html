@@ -107,6 +107,9 @@
   .am .amb { display:flex; gap:8px; margin-top:6px; }
   .am button { font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; cursor:pointer; color:#fff; }
   .am button.ok { background:#1f8f4e; } .am button.no { background:#b03045; } .am button:disabled { opacity:.5; cursor:default; }
+  .am button.bn { background:#7a1226; box-shadow:inset 0 0 0 1px #ff6b81; margin-inline-start:auto; }
+  .msg.deleted .txt { text-decoration:line-through; opacity:.6; }
+  .msg .delby { color:var(--muted); font-size:.8em; margin-inline-start:8px; direction:ltr; unicode-bidi:isolate; white-space:nowrap; }
   #card { position:fixed; inset:0; background:rgba(8,6,14,.72); display:flex; align-items:center; justify-content:center; z-index:50; padding:14px; }
   #card[hidden] { display:none; }
   #card .cb { background:var(--panel); border:1px solid var(--line); border-radius:14px; width:min(520px,100%); max-height:86vh; display:flex; flex-direction:column; overflow:hidden; }
@@ -485,6 +488,18 @@ function startServerFeed() {
 }
 
 // ---------- تويتش: قراءة الشات (بدون تسجيل دخول) ----------
+// الرسالة المحذوفة تبقى ظاهرة مشطوبة مع (Deleted by ...) مثل تويتش
+function markDeleted(mid, by) {
+  if (!mid) return;
+  const el = [...feed.querySelectorAll('.msg[data-mid]')].find(x => x.dataset.mid === mid);
+  if (!el || el.classList.contains('deleted')) return;
+  el.classList.add('deleted'); el.classList.remove('open');
+  const who = by || el.dataset.delby || '';
+  const tag = document.createElement('span');
+  tag.className = 'delby'; tag.textContent = who ? `(Deleted by ${who})` : '(Deleted)';
+  const t = el.querySelector('.txt'); if (t) t.after(tag); else el.appendChild(tag);
+  el.querySelectorAll('button[data-act="del"]').forEach(x => x.remove());
+}
 let histLoaded = false;
 function startTwitchChat() {
   const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
@@ -494,10 +509,11 @@ function startTwitchChat() {
     ws.send('JOIN #' + cfg.twitch.toLowerCase());
   };
   const handleLine = line => {
-    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN) #\S+(?: :(.*))?$/);
+    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN|CLEARMSG) #\S+(?: :(.*))?$/);
     if (!m) return;
     const tags = {};
     (m[1] || '').split(';').forEach(p => { const i = p.indexOf('='); tags[p.slice(0, i)] = p.slice(i + 1); });
+    if (m[3] === 'CLEARMSG') { markDeleted(tags['target-msg-id'], null); return; }
     if (m[3] === 'JOIN') { S.twitch.status = 'متصل'; renderStats(); return; }
     if (m[3] === 'USERNOTICE') {
       const sys = (tags['system-msg'] || '').replace(/\\s/g, ' ');
@@ -584,7 +600,7 @@ async function doAction(act, el) {
   const uid = el.dataset.uid, name = el.dataset.login, mid = el.dataset.mid;
   if (act === 'to') { await helix('POST', 'moderation/bans?' + q(), { data: { user_id: uid, duration: 600 } }); toast(`تايم أوت 10 دقايق: ${name}`); }
   if (act === 'ban') { if (!confirm(`حظر ${name} نهائياً؟`)) return; await helix('POST', 'moderation/bans?' + q(), { data: { user_id: uid } }); toast(`تم حظر ${name}`); }
-  if (act === 'del') { await helix('DELETE', `moderation/chat?${q()}&message_id=${mid}`); toast('تم حذف الرسالة'); }
+  if (act === 'del') { el.dataset.delby = tw.login || ''; await helix('DELETE', `moderation/chat?${q()}&message_id=${mid}`); markDeleted(mid, tw.login); toast('تم حذف الرسالة'); }
   if (act === 'so') { await helix('POST', `chat/shoutouts?from_broadcaster_id=${tw.chanId}&to_broadcaster_id=${uid}&moderator_id=${tw.userId}`); toast(`شوت أوت لـ ${name}`); }
 }
 
@@ -637,7 +653,7 @@ function renderAM() {
   box.innerHTML = [...AM.values()].map(({ ev }) => `<div class="am" data-mid="${esc(ev.message_id)}">
     <div class="amh">🛡️ AutoMod · <b>${esc(ev.user_name || ev.user_login)}</b> · ${esc(amReason(ev))}</div>
     <div class="amt">${esc((ev.message && ev.message.text) || '')}</div>
-    <div class="amb"><button class="ok" data-am="ALLOW" type="button">✅ موافقة</button><button class="no" data-am="DENY" type="button">❌ رفض</button></div></div>`).join('');
+    <div class="amb"><button class="ok" data-am="ALLOW" type="button">✅ موافقة</button><button class="no" data-am="DENY" type="button">❌ رفض</button><button class="bn" data-am="BAN" type="button" title="رفض الرسالة وحظر الشخص نهائياً">🚫 باند</button></div></div>`).join('');
 }
 function amDrop(mid) { const it = AM.get(mid); if (it) clearTimeout(it.timer); AM.delete(mid); renderAM(); }
 function amEvent(type, e) {
@@ -654,10 +670,16 @@ function amEvent(type, e) {
 $('#automod').onclick = async e => {
   const b = e.target.closest('button[data-am]'); if (!b) return;
   const card = b.closest('.am'), mid = card.dataset.mid, it = AM.get(mid); if (!it) return;
+  const isBan = b.dataset.am === 'BAN';
+  const who = it.ev.user_name || it.ev.user_login;
+  if (isBan && !confirm(`حظر ${who} نهائياً ورفض رسالته؟`)) return;
   card.querySelectorAll('button').forEach(x => { x.disabled = true; });
   try {
-    await helix('POST', 'moderation/automod/message', { user_id: tw.userId, msg_id: mid, action: b.dataset.am });
-    toast(b.dataset.am === 'ALLOW' ? 'تمت الموافقة على الرسالة ✅' : 'تم رفض الرسالة ❌');
+    await helix('POST', 'moderation/automod/message', { user_id: tw.userId, msg_id: mid, action: isBan ? 'DENY' : b.dataset.am });
+    if (isBan) {
+      await helix('POST', 'moderation/bans?' + q(), { data: { user_id: it.ev.user_id, reason: 'AutoMod' } });
+      toast(`تم رفض الرسالة وحظر ${who} 🚫`);
+    } else toast(b.dataset.am === 'ALLOW' ? 'تمت الموافقة على الرسالة ✅' : 'تم رفض الرسالة ❌');
     amDrop(mid);
   } catch (err) {
     toast(err.message);
