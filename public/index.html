@@ -559,7 +559,15 @@ async function helix(method, path, body) {
     headers: { Authorization: 'Bearer ' + tw.token, 'Client-Id': cfg.twitchClientId, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (r.status === 401) { store.del('tw_token'); throw new Error('انتهت الجلسة، اربط حساب تويتش من جديد'); }
+  if (r.status === 401) {
+    const j = await r.json().catch(() => ({})), msg = String(j.message || '');
+    // تويتش يرجّع 401 كمان لو الصلاحية ناقصة، فلا نفك الربط في هذي الحالة
+    if (/scope/i.test(msg)) throw new Error('صلاحية ناقصة في ربط تويتش (' + msg + ')، اضغط خروج ثم اربط من جديد');
+    store.del('tw_token'); tw.userId = null;
+    if (esWs) { const w = esWs; esWs = null; try { w.close(); } catch {} }
+    setupBar();
+    throw new Error('انتهت الجلسة، اربط حساب تويتش من جديد' + (msg ? ' (' + msg + ')' : ''));
+  }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || 'خطأ ' + r.status); }
   return r.status === 204 ? null : r.json();
 }
