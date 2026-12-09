@@ -21,12 +21,12 @@ const stats = { tiktok: {}, twitch: {}, kick: {} };
 function emit(o) {
   o.ts = o.ts || Date.now();
   history.push(o); if (history.length > 100) history.shift();
-  const line = `data: ${JSON.stringify(o, bigRep)}\n\n`;
+  const line = `data: ${JSON.stringify(o)}\n\n`;
   for (const r of clients) r.write(line);
 }
 function stat(src, patch) {
   Object.assign(stats[src], patch);
-  const line = `data: ${JSON.stringify({ type: 'stats', source: src, ...patch }, bigRep)}\n\n`;
+  const line = `data: ${JSON.stringify({ type: 'stats', source: src, ...patch })}\n\n`;
   for (const r of clients) r.write(line);
 }
 
@@ -35,13 +35,29 @@ let tt = null;
 let ttTimer = null;
 let giftMap = {};
 let ttRoomId = '';
+let lastTT = Date.now(); // آخر وقت وصل فيه حدث من تيك توك (للمراقب)
+
+// أكثر الناس ضغطاً على القلب (لايك) في البث الحالي. يتصفّر لما يبدأ بث جديد
+const likers = new Map();
+let likeTotal = 0, likersDirty = false;
+const likersMsg = () => ({
+  type: 'likers', total: likeTotal,
+  list: [...likers.values()].sort((a, b) => b.count - a.count).slice(0, 5)
+    .map(x => ({ id: x.id, name: x.name, avatar: x.avatar, count: x.count })),
+});
+setInterval(() => { // نرسل التحديث كل 2 ثانية بس عشان ما نزحم الصفحة
+  if (!likersDirty) return;
+  likersDirty = false;
+  const line = `data: ${JSON.stringify(likersMsg())}\n\n`;
+  for (const r of clients) r.write(line);
+}, 2000);
 
 // طباعة آمنة (بيانات تيك توك فيها أرقام BigInt تكسر JSON.stringify العادي)
 const bigRep = (k, v) => (typeof v === 'bigint' ? v.toString() : v);
 const clone = o => { try { return JSON.parse(JSON.stringify(o, bigRep)); } catch { return String(o); } };
 
 // آخر عينات من بيانات تيك توك الخام، تنعرض في /debug عشان نتأكد من الحقول
-const dbgBuf = { chat: [], gift: [], member: [], roomUser: [], room: [], giftList: [] };
+const dbgBuf = { chat: [], gift: [], member: [], roomUser: [], room: [], giftList: [], like: [] };
 const dbgAt = {};
 function dbgPush(kind, raw, parsed) {
   const a = dbgBuf[kind], now = Date.now();
@@ -139,19 +155,21 @@ function ttConnect() {
 
   tt.on(ev('CHAT', 'chat'), d => {
     const text = d.comment || d.content || d.msg || d.text || d.message?.content || '';
+    lastTT = Date.now();
     const u = tu(d);
     dbgPush('chat', d, { ...u, text });
     emit({ ...u, type: 'chat', text });
   });
   tt.on(ev('GIFT', 'gift'), d => {
+    lastTT = Date.now();
     const g = d.giftDetails || d.gift || {};
     const id = String(d.giftId ?? g.id ?? g.giftId ?? '');
     const m = giftMap[id] || {};
     const name = g.giftName || g.name || d.giftName || m.name ||
       String(d.describe || g.describe || '').replace(/^.*?\b(sent|sends)\s+/i, '').replace(/\s*x\d+\s*$/i, '').trim();
     const type = g.giftType ?? g.type ?? d.giftType;
-    const n = Number(d.repeatCount || d.comboCount || 1) || 1;
-    const unit = Number(g.diamondCount ?? g.diamond_count ?? d.diamondCount ?? m.diamonds ?? 0) || 0;
+    const n = d.repeatCount || d.comboCount || 1;
+    const unit = g.diamondCount ?? g.diamond_count ?? d.diamondCount ?? m.diamonds ?? 0;
     const icon = bestImg(g.giftImage || g.image || g.icon) || m.icon || d.giftPictureUrl || '';
     const u = tu(d);
     dbgPush('gift', d, { ...u, name, id, type, repeatEnd: d.repeatEnd, n, unit, icon });
@@ -160,31 +178,63 @@ function ttConnect() {
   });
   tt.on(ev('FOLLOW', 'follow'), d => emit({ ...tu(d), type: 'follow' }));
   tt.on(ev('SHARE', 'share'), d => emit({ ...tu(d), type: 'share' }));
+  tt.on(ev('LIKE', 'like'), d => {
+    lastTT = Date.now();
+    const n = findNum(d, ['likeCount', 'like_count']) || 1;
+    const tot = findNum(d, ['totalLikeCount', 'total_like_count']);
+    if (tot !== undefined && tot > likeTotal) likeTotal = tot;
+    const u = tu(d);
+    dbgPush('like', d, { ...u, n, tot });
+    const key = u.uid || u.id;
+    if (!key) return;
+    const cur = likers.get(key) || { id: u.id, name: u.name, avatar: u.avatar, count: 0 };
+    cur.count += n;
+    cur.name = u.name || cur.name;
+    if (u.avatar) cur.avatar = u.avatar;
+    likers.set(key, cur);
+    likersDirty = true;
+  });
   tt.on(ev('SUBSCRIBE', 'subscribe'), d => emit({ ...tu(d), type: 'sub' }));
-  tt.on(ev('MEMBER', 'member'), d => { const u = tu(d); dbgPush('member', d, u); emit({ ...u, type: 'join' }); });
+  tt.on(ev('MEMBER', 'member'), d => { lastTT = Date.now(); const u = tu(d); dbgPush('member', d, u); emit({ ...u, type: 'join' }); });
   tt.on(ev('ROOM_USER', 'roomUser'), d => {
+    lastTT = Date.now();
     const v = findNum(d, ['viewerCount', 'viewer_count', 'userCount', 'user_count', 'total']);
     dbgPush('roomUser', d, { viewers: v });
     stat('tiktok', v !== undefined ? { viewers: v, live: true } : { live: true });
   });
-  tt.on(ev('STREAM_END', 'streamEnd'), () => stat('tiktok', { status: 'انتهى البث', live: false }));
+  tt.on(ev('STREAM_END', 'streamEnd'), () => {
+    stat('tiktok', { status: 'انتهى البث', live: false });
+    ttRetry(10000); // يرجع يحاول لين يبدأ بث جديد
+  });
   tt.on((ControlEvent && ControlEvent.DISCONNECTED) || 'disconnected', () => {
     stat('tiktok', { status: 'انقطع الاتصال', live: false });
     ttRetry(5000);
   });
 
   tt.connect().then(s => {
-    ttRoomId = String(s.roomId ?? tt.roomId ?? s.roomInfo?.id_str ?? s.roomInfo?.id ?? '');
+    const rid = String(s.roomId ?? tt.roomId ?? s.roomInfo?.id_str ?? s.roomInfo?.id ?? '');
+    if (rid && rid !== ttRoomId) { likers.clear(); likeTotal = 0; likersDirty = true; } // بث جديد
+    ttRoomId = rid;
+    lastTT = Date.now();
     stat('tiktok', { status: 'متصل', live: true });
     applyRoom(s.roomInfo);
     loadGifts();
   }).catch(e => {
     console.log('tiktok:', e.message || e);
-    stat('tiktok', { status: 'البث غير شغال، أعيد المحاولة... (' + String(e.message || e).replace(/\s+/g, ' ').slice(0, 90) + ')', live: false });
+    stat('tiktok', { status: 'البث غير شغال، أعيد المحاولة...', live: false });
     ttRetry(15000);
   });
 }
 ttConnect();
+
+// مراقب: لو الاتصال يبان شغال بس ما وصل أي حدث 3 دقايق، نعيد الاتصال
+setInterval(() => {
+  if (stats.tiktok.live && Date.now() - lastTT > 180000) {
+    console.log('tiktok watchdog: لا أحداث منذ 3 دقايق، إعادة اتصال');
+    lastTT = Date.now();
+    ttConnect();
+  }
+}, 60000);
 
 // ---------------- Kick ----------------
 let kickId = CFG.kickRoom;
@@ -299,6 +349,7 @@ http.createServer((req, res) => {
   if (url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     for (const s of Object.keys(stats)) res.write(`data: ${JSON.stringify({ type: 'stats', source: s, ...stats[s] })}\n\n`);
+    res.write(`data: ${JSON.stringify(likersMsg())}\n\n`);
     for (const h of history) res.write(`data: ${JSON.stringify(h)}\n\n`);
     clients.add(res);
     req.on('close', () => clients.delete(res));
