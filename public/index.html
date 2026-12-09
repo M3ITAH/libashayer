@@ -97,35 +97,6 @@
   .msg.gift.t4 { font-size:23px; padding:10px 12px; margin:6px 0; border-inline-start-width:6px; animation:gpulse 1.6s ease-in-out infinite; } .msg.gift.t4::before { opacity:.52; } .msg.gift.t4 .gi { width:60px; height:60px; }
   @keyframes gpulse { 50% { box-shadow:0 0 18px var(--ga,#ffb020); } }
   @media (prefers-reduced-motion:reduce){ .msg.gift.t4 { animation:none; } }
-  /* ===== AutoMod + بطاقة الشخص ===== */
-  .msg .name { cursor:pointer; } .msg .name:hover { text-decoration:underline; }
-  #automod { margin:0 10px 6px; display:flex; flex-direction:column; gap:6px; max-height:40%; overflow-y:auto; direction:rtl; }
-  #automod[hidden] { display:none; }
-  .am { border:1px solid #c58a1a; background:linear-gradient(270deg,rgba(255,176,32,.25),var(--panel) 85%); border-radius:10px; padding:8px 12px; }
-  .am .amh { font-size:13px; color:#ffcf6a; margin-bottom:4px; }
-  .am .amt { font-size:17px; line-height:1.7; overflow-wrap:anywhere; unicode-bidi:plaintext; text-align:start; }
-  .am .amb { display:flex; gap:8px; margin-top:6px; }
-  .am button { font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; cursor:pointer; color:#fff; }
-  .am button.ok { background:#1f8f4e; } .am button.no { background:#b03045; } .am button:disabled { opacity:.5; cursor:default; }
-  .am button.bn { background:#7a1226; box-shadow:inset 0 0 0 1px #ff6b81; margin-inline-start:auto; }
-  .msg.deleted .txt { text-decoration:line-through; opacity:.6; }
-  .msg .delby { color:var(--muted); font-size:.8em; margin-inline-start:8px; direction:ltr; unicode-bidi:isolate; white-space:nowrap; }
-  #card { position:fixed; inset:0; background:rgba(8,6,14,.72); display:flex; align-items:center; justify-content:center; z-index:50; padding:14px; }
-  #card[hidden] { display:none; }
-  #card .cb { background:var(--panel); border:1px solid var(--line); border-radius:14px; width:min(520px,100%); max-height:86vh; display:flex; flex-direction:column; overflow:hidden; }
-  #card .ch { display:flex; gap:12px; align-items:center; padding:14px; border-bottom:1px solid var(--line); }
-  #card .cav { width:64px; height:64px; border-radius:50%; object-fit:cover; background:#3a3550; flex:none; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; color:#fff; }
-  #card .cn { font-size:20px; font-weight:700; unicode-bidi:plaintext; }
-  #card .cm { color:var(--muted); font-size:13px; margin-top:2px; }
-  #card .cx { margin-inline-start:auto; border:0; background:none; color:var(--muted); font-size:22px; cursor:pointer; }
-  #card .cs { padding:8px 14px; font-size:14px; color:#d6d0e6; display:flex; gap:14px; flex-wrap:wrap; border-bottom:1px solid var(--line); }
-  #card .cs .warn { color:#ffb020; font-weight:700; }
-  #card .ca { padding:8px 14px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid var(--line); }
-  #card .ca button, #card .ca a { font:inherit; font-size:13px; padding:6px 12px; border-radius:8px; border:0; background:#3a3454; color:var(--text); cursor:pointer; text-decoration:none; }
-  #card .ca button.danger { background:#6b2a38; }
-  #card .cl { overflow-y:auto; padding:8px 14px 14px; display:flex; flex-direction:column; gap:6px; }
-  #card .cl .m { background:rgba(255,255,255,.06); padding:6px 10px; border-radius:8px; unicode-bidi:plaintext; overflow-wrap:anywhere; line-height:1.7; }
-  #card .cl .none { color:var(--muted); font-size:14px; }
   /* ===== الرسائل المثبتة ===== */
   #pins { margin:0 10px 6px; display:flex; flex-direction:column; gap:4px; max-height:35%; overflow-y:auto; direction:ltr; }
   #pins[hidden] { display:none; }
@@ -133,6 +104,18 @@
   .pin .unpin { position:absolute; right:6px; top:6px; border:0; background:none; color:var(--muted); cursor:pointer; font-size:14px; }
   .pin .unpin:hover { color:#fff; }
   .pin .pinic { margin-right:6px; }
+  /* ===== أكثر ناس ضغطوا قلب (فوق يمين) ===== */
+  body { position:relative; }
+  #likers { position:absolute; right:22px; top:120px; z-index:5; width:215px; direction:rtl; background:rgba(20,17,31,.9); border:1px solid var(--line); border-radius:12px; padding:6px 10px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  #likers[hidden] { display:none; }
+  #likers .lh { display:flex; align-items:center; justify-content:space-between; gap:6px; font-weight:700; color:var(--gift); }
+  #likers .lh button { font:inherit; border:0; background:none; color:var(--muted); cursor:pointer; padding:2px 6px; border-radius:6px; }
+  #likers .lh button:hover { background:var(--line); color:#fff; }
+  #likers .lr { display:flex; align-items:center; gap:6px; padding:3px 0; min-width:0; }
+  #likers .lm { width:20px; text-align:center; flex:none; }
+  #likers .ln { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; unicode-bidi:plaintext; }
+  #likers .lc { color:var(--red); font-weight:700; flex:none; }
+  #likers .lt { margin-top:3px; padding-top:4px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
 </style>
 </head>
 <body>
@@ -153,17 +136,16 @@
   </div>
 </nav>
 <div id="pins" hidden></div>
-<div id="automod" hidden></div>
 <main id="feed" data-f="all" aria-live="polite"></main>
 <footer id="bar"></footer>
-<div id="card" hidden></div>
+<div id="likers" hidden></div>
 <div id="toast"></div>
 
 <script>
 const $ = s => document.querySelector(s);
 const NAMES = { tiktok: 'تيك توك', twitch: 'تويتش', kick: 'كيك' };
 const S = { tiktok: {}, twitch: {}, kick: {} };
-const tw = { token: null, userId: null, login: null, chanId: null, scopes: [] };
+const tw = { token: null, userId: null, login: null, chanId: null };
 let cfg = {};
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -401,29 +383,6 @@ function giftInfo(name, id) {
 // غيّر الأرقام هنا لو تبي المستويات تتغير (القيمة بالعملات)
 const tier = n => n >= 10000 ? 't4' : n >= 1000 ? 't3' : n >= 100 ? 't2' : n >= 10 ? 't1' : 't0';
 
-// سجل الأشخاص (رسائلهم وهداياهم في هذي الجلسة) عشان بطاقة الشخص
-const PEOPLE = new Map();
-const personId = (d, extra) => String((d.source === 'tiktok' ? d.id : d.source === 'twitch' ? extra.login : d.name) || '').toLowerCase();
-function track(d, cls, el, extra) {
-  if (!(cls === 'chat' || cls.startsWith('gift'))) return;
-  const id = personId(d, extra); if (!id) return;
-  const k = d.source + ':' + id;
-  let p = PEOPLE.get(k);
-  if (!p) {
-    p = { src: d.source, id, name: d.name || id, uid: '', msgs: [], gifts: 0, coins: 0, badges: [] };
-    PEOPLE.set(k, p);
-    if (PEOPLE.size > 3000) PEOPLE.delete(PEOPLE.keys().next().value);
-  }
-  if (d.name) p.name = d.name;
-  if (d.avatar) p.avatar = d.avatar;
-  if (d.color) p.color = d.color;
-  if (d.badges && d.badges.length) p.badges = d.badges;
-  if (extra.uid) p.uid = extra.uid;
-  if (cls === 'chat') { const t = el.querySelector('.txt'); if (t) { p.msgs.push(t.innerHTML); if (p.msgs.length > 40) p.msgs.shift(); } }
-  el.dataset.pk = k;
-}
-function bump(d, coins, cnt) { const p = PEOPLE.get(d.source + ':' + personId(d, {})); if (p) { p.gifts += cnt; p.coins += coins; } }
-
 function add(d, cls, html, extra = {}, style = '') {
   const near = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
   const el = document.createElement('div');
@@ -438,7 +397,6 @@ function add(d, cls, html, extra = {}, style = '') {
   const acts = (mod || pin || tth) ? `<span class="acts">${pin}${tth}${mod}</span>` : '';
   el.innerHTML = `${acts}<span class="plat" style="color:var(--${d.source})" title="${NAMES[d.source]}">${PLAT[d.source]}</span>${avatarHtml(d, extra)}${html}`;
   feed.appendChild(el);
-  track(d, cls, el, extra);
   const im = el.querySelector('img.av[data-n]');
   if (im) avatarUrl(im.dataset.s, im.dataset.n).then(u => { if (u) { im.onerror = () => im.remove(); im.src = u; } });
   while (feed.children.length > 300) feed.removeChild(feed.firstChild);
@@ -456,7 +414,6 @@ function render(d) {
       const t = tier(coins), fire = t === 't4' ? '🔥🔥 ' : t === 't3' ? '🔥 ' : '';
       const pic = d.icon ? `<img class="gi" src="${esc(d.icon)}" alt="" onerror="this.outerHTML='<span class=&quot;ge&quot;>${g.emoji}</span>'">` : `<span class="ge">${g.emoji}</span>`;
       add(d, 'gift ' + t, `${fire}${n}<span class="big" title="${esc(d.gift)}">أرسل ${esc(g.ar)}</span> ${pic}<span class="cnt">×${cnt}</span>${coins ? ` <span class="ev">(${num(coins)} 🪙)</span>` : ''}`, {}, `--ga:${g.col}`);
-      bump(d, coins, cnt);
       break; }
     case 'join': {
       const k = d.id || d.name, now = Date.now();
@@ -483,23 +440,34 @@ function startServerFeed() {
   const es = new EventSource('/events');
   es.onmessage = ev => {
     const d = JSON.parse(ev.data);
-    if (d.type === 'stats') { Object.assign(S[d.source], d); renderStats(); } else render(d);
+    if (d.type === 'stats') { Object.assign(S[d.source], d); renderStats(); }
+    else if (d.type === 'likers') renderLikers(d);
+    else render(d);
   };
 }
 
-// ---------- تويتش: قراءة الشات (بدون تسجيل دخول) ----------
-// الرسالة المحذوفة تبقى ظاهرة مشطوبة مع (Deleted by ...) مثل تويتش
-function markDeleted(mid, by) {
-  if (!mid) return;
-  const el = [...feed.querySelectorAll('.msg[data-mid]')].find(x => x.dataset.mid === mid);
-  if (!el || el.classList.contains('deleted')) return;
-  el.classList.add('deleted'); el.classList.remove('open');
-  const who = by || el.dataset.delby || '';
-  const tag = document.createElement('span');
-  tag.className = 'delby'; tag.textContent = who ? `(Deleted by ${who})` : '(Deleted)';
-  const t = el.querySelector('.txt'); if (t) t.after(tag); else el.appendChild(tag);
-  el.querySelectorAll('button[data-act="del"]').forEach(x => x.remove());
+// ---------- أكثر ناس ضغطوا قلب في تيك توك (صندوق فوق يمين، تقدر تخفيه وتظهره) ----------
+const LK = { list: [], total: 0 };
+let lkHide = store.get('lk_hide') === '1';
+function placeLikers() { $('#likers').style.top = (feed.offsetTop + 6) + 'px'; }
+function renderLikers(d) {
+  if (d) { LK.list = d.list || []; LK.total = d.total || 0; }
+  const box = $('#likers');
+  box.hidden = !LK.list.length;
+  const medal = ['🥇', '🥈', '🥉', '4', '5'];
+  box.innerHTML = `<div class="lh"><span>❤️ أكثر ضغطاً (تيك توك)</span><button id="lkBtn" type="button" title="${lkHide ? 'إظهار' : 'إخفاء'}">${lkHide ? '▾' : '✕'}</button></div>`
+    + (lkHide ? '' : LK.list.map((x, i) => `<div class="lr"><span class="lm">${medal[i]}</span>${avatarHtml({ source: 'tiktok', avatar: x.avatar, name: x.name })}<span class="ln">${esc(x.name)}</span><span class="lc">${num(x.count)}</span></div>`).join('')
+      + (LK.total ? `<div class="lt">إجمالي القلوب: ${num(LK.total)}</div>` : ''));
+  placeLikers();
 }
+$('#likers').onclick = e => {
+  if (!e.target.closest('#lkBtn')) return;
+  lkHide = !lkHide; store.set('lk_hide', lkHide ? '1' : '0'); renderLikers();
+};
+new ResizeObserver(placeLikers).observe(feed);
+placeLikers();
+
+// ---------- تويتش: قراءة الشات (بدون تسجيل دخول) ----------
 let histLoaded = false;
 function startTwitchChat() {
   const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
@@ -509,11 +477,10 @@ function startTwitchChat() {
     ws.send('JOIN #' + cfg.twitch.toLowerCase());
   };
   const handleLine = line => {
-    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN|CLEARMSG) #\S+(?: :(.*))?$/);
+    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN) #\S+(?: :(.*))?$/);
     if (!m) return;
     const tags = {};
     (m[1] || '').split(';').forEach(p => { const i = p.indexOf('='); tags[p.slice(0, i)] = p.slice(i + 1); });
-    if (m[3] === 'CLEARMSG') { markDeleted(tags['target-msg-id'], null); return; }
     if (m[3] === 'JOIN') { S.twitch.status = 'متصل'; renderStats(); return; }
     if (m[3] === 'USERNOTICE') {
       const sys = (tags['system-msg'] || '').replace(/\\s/g, ' ');
@@ -549,7 +516,7 @@ async function pollTwitchStats() {
 
 // ---------- تويتش: تسجيل الدخول والمودريشن ----------
 const SCOPES = ['user:write:chat', 'moderator:manage:banned_users', 'moderator:manage:chat_messages',
-  'moderator:manage:shoutouts', 'moderator:manage:announcements', 'moderator:manage:automod'];
+  'moderator:manage:shoutouts', 'moderator:manage:announcements'];
 
 function login() {
   const state = crypto.randomUUID();
@@ -575,17 +542,7 @@ async function helix(method, path, body) {
     headers: { Authorization: 'Bearer ' + tw.token, 'Client-Id': cfg.twitchClientId, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (r.status === 401) {
-    const j = await r.json().catch(() => ({})), msg = String(j.message || '');
-    // تويتش يرجّع 401 كمان لو الصلاحية ناقصة، فلا نفك الربط في هذي الحالة
-    if (/scope/i.test(msg)) throw new Error('صلاحية ناقصة في ربط تويتش (' + msg + ')، اضغط خروج ثم اربط من جديد');
-    // نفك الربط فقط لو التوكن نفسه منتهي/غير صالح، أي 401 ثاني (مثل عدم تطابق user_id) نعرض رسالته كما هي
-    if (!/invalid oauth|oauth token|expired/i.test(msg)) throw new Error(msg || 'خطأ 401');
-    store.del('tw_token'); tw.userId = null;
-    if (esWs) { const w = esWs; esWs = null; try { w.close(); } catch {} }
-    setupBar();
-    throw new Error('انتهت الجلسة، اربط حساب تويتش من جديد' + (msg ? ' (' + msg + ')' : ''));
-  }
+  if (r.status === 401) { store.del('tw_token'); throw new Error('انتهت الجلسة، اربط حساب تويتش من جديد'); }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || 'خطأ ' + r.status); }
   return r.status === 204 ? null : r.json();
 }
@@ -600,7 +557,7 @@ async function doAction(act, el) {
   const uid = el.dataset.uid, name = el.dataset.login, mid = el.dataset.mid;
   if (act === 'to') { await helix('POST', 'moderation/bans?' + q(), { data: { user_id: uid, duration: 600 } }); toast(`تايم أوت 10 دقايق: ${name}`); }
   if (act === 'ban') { if (!confirm(`حظر ${name} نهائياً؟`)) return; await helix('POST', 'moderation/bans?' + q(), { data: { user_id: uid } }); toast(`تم حظر ${name}`); }
-  if (act === 'del') { el.dataset.delby = tw.login || ''; await helix('DELETE', `moderation/chat?${q()}&message_id=${mid}`); markDeleted(mid, tw.login); toast('تم حذف الرسالة'); }
+  if (act === 'del') { await helix('DELETE', `moderation/chat?${q()}&message_id=${mid}`); toast('تم حذف الرسالة'); }
   if (act === 'so') { await helix('POST', `chat/shoutouts?from_broadcaster_id=${tw.chanId}&to_broadcaster_id=${uid}&moderator_id=${tw.userId}`); toast(`شوت أوت لـ ${name}`); }
 }
 
@@ -626,8 +583,6 @@ async function submit(text) {
 
 feed.addEventListener('click', async e => {
   const msg = e.target.closest('.msg'); if (!msg) return;
-  const nameEl = e.target.closest('.name');
-  if (nameEl && msg.dataset.pk) { openCard(msg.dataset.pk); return; }
   const b = e.target.closest('button[data-act]');
   if (!b) { if (!e.target.closest('a') && msg.classList.contains('chat')) msg.classList.toggle('open'); return; }
   if (b.dataset.act === 'pin') { pinMsg(msg); return; }
@@ -635,140 +590,6 @@ feed.addEventListener('click', async e => {
   if (!tw.userId) { toast('اربط حساب تويتش أول (الزر اللي تحت)'); return; }
   try { await doAction(b.dataset.act, msg); } catch (err) { toast(err.message); }
 });
-
-// ---------- AutoMod (تويتش): رسائل محجوزة للمراجعة ----------
-const AM = new Map();
-const AM_CAT = { aggression: 'عدوانية', bullying: 'تنمّر', disability: 'تمييز ضد الإعاقة', misogyny: 'كراهية النساء', race_ethnicity_or_religion: 'عنصرية / دين',
-  sexuality_sex_or_gender: 'تمييز جنسي / جندري', sex_based_terms: 'محتوى جنسي', swearing: 'شتائم' };
-function amReason(e) {
-  if (e.reason === 'blocked_term') return 'كلمة محظورة';
-  if (e.reason === 'blocked_link') return 'رابط محظور';
-  const a = e.automod || {}, cat = a.category || e.category, lvl = a.level != null ? a.level : e.level;
-  if (cat) return (AM_CAT[cat] || cat) + (lvl ? ' · مستوى ' + lvl : '');
-  return 'محجوزة للمراجعة';
-}
-function renderAM() {
-  const box = $('#automod');
-  box.hidden = !AM.size;
-  box.innerHTML = [...AM.values()].map(({ ev }) => `<div class="am" data-mid="${esc(ev.message_id)}">
-    <div class="amh">🛡️ AutoMod · <b>${esc(ev.user_name || ev.user_login)}</b> · ${esc(amReason(ev))}</div>
-    <div class="amt">${esc((ev.message && ev.message.text) || '')}</div>
-    <div class="amb"><button class="ok" data-am="ALLOW" type="button">✅ موافقة</button><button class="no" data-am="DENY" type="button">❌ رفض</button><button class="bn" data-am="BAN" type="button" title="رفض الرسالة وحظر الشخص نهائياً">🚫 باند</button></div></div>`).join('');
-}
-function amDrop(mid) { const it = AM.get(mid); if (it) clearTimeout(it.timer); AM.delete(mid); renderAM(); }
-function amEvent(type, e) {
-  if (!e || !e.message_id) return;
-  if (type === 'automod.message.hold') {
-    if (AM.has(e.message_id)) return;
-    AM.set(e.message_id, { ev: e, timer: setTimeout(() => amDrop(e.message_id), 175000) });
-    renderAM(); toast('رسالة جديدة بانتظار AutoMod 🛡️');
-  } else if (type === 'automod.message.update' && AM.has(e.message_id)) {
-    amDrop(e.message_id);
-    toast(`${e.moderator_user_name || 'مشرف'} ${e.status === 'approved' ? 'وافق على' : 'رفض'} رسالة ${e.user_name || ''}`);
-  }
-}
-$('#automod').onclick = async e => {
-  const b = e.target.closest('button[data-am]'); if (!b) return;
-  const card = b.closest('.am'), mid = card.dataset.mid, it = AM.get(mid); if (!it) return;
-  const isBan = b.dataset.am === 'BAN';
-  const who = it.ev.user_name || it.ev.user_login;
-  if (isBan && !confirm(`حظر ${who} نهائياً ورفض رسالته؟`)) return;
-  card.querySelectorAll('button').forEach(x => { x.disabled = true; });
-  try {
-    await helix('POST', 'moderation/automod/message', { user_id: tw.userId, msg_id: mid, action: isBan ? 'DENY' : b.dataset.am });
-    if (isBan) {
-      await helix('POST', 'moderation/bans?' + q(), { data: { user_id: it.ev.user_id, reason: 'AutoMod' } });
-      toast(`تم رفض الرسالة وحظر ${who} 🚫`);
-    } else toast(b.dataset.am === 'ALLOW' ? 'تمت الموافقة على الرسالة ✅' : 'تم رفض الرسالة ❌');
-    amDrop(mid);
-  } catch (err) {
-    toast(err.message);
-    if (/already|expired|not found|processed|invalid/i.test(err.message)) amDrop(mid);
-    else card.querySelectorAll('button').forEach(x => { x.disabled = false; });
-  }
-};
-async function amSubscribe(sid) {
-  const cond = { broadcaster_user_id: tw.chanId, moderator_user_id: tw.userId };
-  const sub = (type, version) => helix('POST', 'eventsub/subscriptions', { type, version, condition: cond, transport: { method: 'websocket', session_id: sid } });
-  const both = async type => {
-    try { await sub(type, '2'); } catch (e) {
-      if (/already exists/i.test(e.message)) return;
-      try { await sub(type, '1'); } catch (e2) { if (!/already exists/i.test(e2.message)) throw e2; }
-    }
-  };
-  try { await both('automod.message.hold'); await both('automod.message.update'); toast('AutoMod شغال 🛡️'); }
-  catch (err) { toast('AutoMod: ' + err.message); }
-}
-let esWs = null;
-function startAutomod() { connectEventSub('wss://eventsub.wss.twitch.tv/ws', null); }
-function connectEventSub(url, old) {
-  const ws = new WebSocket(url);
-  ws.onmessage = async ev => {
-    let m; try { m = JSON.parse(ev.data); } catch { return; }
-    const t = m.metadata && m.metadata.message_type;
-    if (t === 'session_welcome') {
-      esWs = ws;
-      if (old) { try { old.close(); } catch {} } else await amSubscribe(m.payload.session.id);
-    } else if (t === 'session_reconnect') connectEventSub(m.payload.session.reconnect_url, ws);
-    else if (t === 'notification') amEvent(m.metadata.subscription_type, m.payload.event);
-  };
-  ws.onclose = () => { if (esWs === ws) { esWs = null; setTimeout(startAutomod, 5000); } };
-  ws.onerror = () => {};
-}
-
-// ---------- بطاقة الشخص (اضغط على اسمه) ----------
-let curPerson = null;
-function closeCard() { $('#card').hidden = true; curPerson = null; }
-function ageText(iso) {
-  const days = Math.floor((Date.now() - new Date(iso)) / 864e5);
-  return { days, text: days >= 365 ? (days / 365).toFixed(1) + ' سنة' : days >= 30 ? Math.floor(days / 30) + ' شهر' : days + ' يوم' };
-}
-function openCard(k) {
-  const p = PEOPLE.get(k); if (!p) return;
-  curPerson = p;
-  const urls = { tiktok: 'https://www.tiktok.com/@' + encodeURIComponent(p.id), twitch: 'https://www.twitch.tv/' + encodeURIComponent(p.id), kick: 'https://kick.com/' + encodeURIComponent(p.name) };
-  const canMod = p.src === 'twitch' && tw.userId && p.uid;
-  const msgs = p.msgs.length ? p.msgs.slice().reverse().map(h => `<div class="m">${h}</div>`).join('') : '<div class="none">ما في رسائل محفوظة له في هذي الجلسة.</div>';
-  const box = $('#card');
-  box.innerHTML = `<div class="cb" role="dialog" aria-modal="true">
-    <div class="ch"><span class="cav" id="cav">${esc(initialOf(p.name))}</span>
-      <div><div class="cn"${p.color ? ` style="color:${esc(p.color)}"` : ''}>${esc(p.name)}</div>
-        <div class="cm"><span style="color:var(--${p.src})">${NAMES[p.src]}</span> · @${esc(p.id)} ${badgesHtml(p)}</div></div>
-      <button class="cx" type="button" aria-label="إغلاق">✕</button></div>
-    <div class="cs"><span>رسائله: <b>${p.msgs.length}</b></span>${p.gifts ? `<span>هداياه: <b>${p.gifts}</b> (${num(p.coins)} 🪙)</span>` : ''}<span id="cinfo"></span></div>
-    <div class="ca"><a href="${urls[p.src]}" target="_blank" rel="noopener">فتح البروفايل ↗</a>${canMod ? '<button data-cact="to" type="button">تايم أوت 10 دقايق</button><button class="danger" data-cact="ban" type="button">حظر</button>' : ''}</div>
-    <div class="cl">${msgs}</div></div>`;
-  box.hidden = false;
-  // الصورة
-  const setAv = u => {
-    if (!u) return;
-    const im = new Image(); let tried = false;
-    im.className = 'cav'; im.alt = ''; im.referrerPolicy = 'no-referrer';
-    im.onload = () => { const a = $('#cav'); if (a && curPerson === p) a.replaceWith(im); };
-    im.onerror = () => { if (!tried && p.src === 'tiktok') { tried = true; im.src = '/img?u=' + encodeURIComponent(u); } };
-    im.src = u;
-  };
-  if (p.avatar) setAv(p.avatar); else avatarUrl(p.src, p.src === 'kick' ? p.name : p.id).then(setAv);
-  // معلومات حساب تويتش (عمره)
-  if (p.src === 'twitch' && tw.token) {
-    helix('GET', 'users?login=' + encodeURIComponent(p.id)).then(j => {
-      const u = j.data && j.data[0], info = $('#cinfo');
-      if (!u || !info || curPerson !== p) return;
-      const a = ageText(u.created_at);
-      info.innerHTML = `عمر الحساب: <b>${a.text}</b>` + (a.days < 30 ? ' <span class="warn">⚠️ حساب جديد</span>' : '');
-    }).catch(() => {});
-  }
-}
-$('#card').onclick = async e => {
-  if (e.target === $('#card') || e.target.closest('.cx')) { closeCard(); return; }
-  const b = e.target.closest('button[data-cact]'); if (!b || !curPerson) return;
-  const p = curPerson;
-  try {
-    if (b.dataset.cact === 'to') { await helix('POST', 'moderation/bans?' + q(), { data: { user_id: p.uid, duration: 600 } }); toast(`تايم أوت 10 دقايق: ${p.name}`); }
-    if (b.dataset.cact === 'ban') { if (!confirm(`حظر ${p.name} نهائياً؟`)) return; await helix('POST', 'moderation/bans?' + q(), { data: { user_id: p.uid } }); toast(`تم حظر ${p.name}`); }
-  } catch (err) { toast(err.message); }
-};
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
 
 async function setupBar() {
   const bar = $('#bar');
@@ -778,7 +599,7 @@ async function setupBar() {
   try {
     const v = await (await fetch('https://id.twitch.tv/oauth2/validate', { headers: { Authorization: 'OAuth ' + tw.token } })).json();
     if (!v.user_id) throw new Error();
-    tw.userId = v.user_id; tw.login = v.login; tw.scopes = v.scopes || []; tw.chanId = await idOf(cfg.twitch);
+    tw.userId = v.user_id; tw.login = v.login; tw.chanId = await idOf(cfg.twitch);
   } catch { store.del('tw_token'); bar.innerHTML = '<button id="login" type="button">ربط حساب تويتش (للرد والمودريشن)</button>'; $('#login').onclick = login; return; }
   bar.innerHTML = `<input id="msg" placeholder="اكتب رسالة لشات تويتش أو أمر مثل /timeout اسم 600" autocomplete="off">
     <button id="send" type="button">إرسال</button><small>${esc(tw.login)} · <a href="#" id="out" class="link">خروج</a></small>`;
@@ -786,8 +607,6 @@ async function setupBar() {
   $('#send').onclick = go;
   $('#msg').onkeydown = e => { if (e.key === 'Enter') go(); };
   $('#out').onclick = e => { e.preventDefault(); logout(); };
-  if (tw.scopes.includes('moderator:manage:automod')) startAutomod();
-  else { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'تفعيل AutoMod'; b.title = 'إعادة ربط تويتش مرة وحدة عشان تظهر رسائل AutoMod وتوافق أو ترفض'; b.onclick = login; bar.appendChild(b); }
 }
 
 (async function init() {
