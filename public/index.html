@@ -108,6 +108,7 @@
   .am button { font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; cursor:pointer; color:#fff; }
   .am button.ok { background:#1f8f4e; } .am button.no { background:#b03045; } .am button:disabled { opacity:.5; cursor:default; }
   .am button.bn { background:#7a1226; box-shadow:inset 0 0 0 1px #ff6b81; margin-inline-start:auto; }
+  .msg.punished .txt { opacity:.55; }
   .msg.deleted .txt { text-decoration:line-through; opacity:.6; }
   .msg .delby { color:var(--muted); font-size:.8em; margin-inline-start:8px; direction:ltr; unicode-bidi:isolate; white-space:nowrap; }
   #card { position:fixed; inset:0; background:rgba(8,6,14,.72); display:flex; align-items:center; justify-content:center; z-index:50; padding:14px; }
@@ -500,6 +501,29 @@ function markDeleted(mid, by) {
   const t = el.querySelector('.txt'); if (t) t.after(tag); else el.appendChild(tag);
   el.querySelectorAll('button[data-act="del"]').forEach(x => x.remove());
 }
+// تايم أوت / باند: الرسائل تنخفت ويطلع (10:00 Timeout by ...) أو (Banned by ...) مثل تويتش
+function fmtDur(s) {
+  s = +s || 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, z = n => String(n).padStart(2, '0');
+  return h ? `${h}:${z(m)}:${z(x)}` : `${m}:${z(x)}`;
+}
+function onClearChat(target, tags) {
+  if (!target) { render({ source: 'twitch', type: 'notice', text: 'تم مسح الشات' }); return; }
+  const uid = tags['target-user-id'], dur = tags['ban-duration'];
+  const act = MODACT.get(uid); const by = act && Date.now() - act.t < 20000 ? act.by : '';
+  const lg = target.toLowerCase();
+  const els = [...feed.querySelectorAll('.msg[data-login]')].filter(x => x.dataset.login.toLowerCase() === lg);
+  els.forEach(x => x.classList.add('punished'));
+  const last = els.reverse().find(x => !x.classList.contains('deleted') && !x.querySelector('.delby'));
+  if (last) {
+    const tag = document.createElement('span');
+    tag.className = 'delby';
+    tag.textContent = dur ? `(${fmtDur(dur)} Timeout${by ? ' by ' + by : ''})` : `(Banned${by ? ' by ' + by : ''})`;
+    const t = last.querySelector('.txt'); if (t) t.after(tag); else last.appendChild(tag);
+  }
+  render({ source: 'twitch', type: 'notice', text: dur
+    ? (by ? `${by} timed out ${target} for ${dur} seconds.` : `${target} was timed out for ${dur} seconds.`)
+    : (by ? `${by} banned ${target}.` : `${target} was banned.`) });
+}
 let histLoaded = false;
 function startTwitchChat() {
   const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
@@ -509,10 +533,11 @@ function startTwitchChat() {
     ws.send('JOIN #' + cfg.twitch.toLowerCase());
   };
   const handleLine = line => {
-    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN|CLEARMSG) #\S+(?: :(.*))?$/);
+    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN|CLEARMSG|CLEARCHAT) #\S+(?: :(.*))?$/);
     if (!m) return;
     const tags = {};
     (m[1] || '').split(';').forEach(p => { const i = p.indexOf('='); tags[p.slice(0, i)] = p.slice(i + 1); });
+    if (m[3] === 'CLEARCHAT') { onClearChat(m[4] || '', tags); return; }
     if (m[3] === 'CLEARMSG') { markDeleted(tags['target-msg-id'], null); return; }
     if (m[3] === 'JOIN') { S.twitch.status = 'متصل'; renderStats(); return; }
     if (m[3] === 'USERNOTICE') {
@@ -569,7 +594,9 @@ function readAuthHash() {
   history.replaceState(null, '', location.pathname);
 }
 
+const MODACT = new Map(); // آيدي الشخص -> من نفّذ عليه تايم أوت/باند من هنا
 async function helix(method, path, body) {
+  if (method === 'POST' && path.startsWith('moderation/bans') && body && body.data && body.data.user_id) MODACT.set(String(body.data.user_id), { by: tw.login, t: Date.now() });
   const r = await fetch('https://api.twitch.tv/helix/' + path, {
     method,
     headers: { Authorization: 'Bearer ' + tw.token, 'Client-Id': cfg.twitchClientId, 'Content-Type': 'application/json' },
