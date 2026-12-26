@@ -107,10 +107,6 @@
   .am .amb { display:flex; gap:8px; margin-top:6px; }
   .am button { font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; cursor:pointer; color:#fff; }
   .am button.ok { background:#1f8f4e; } .am button.no { background:#b03045; } .am button:disabled { opacity:.5; cursor:default; }
-  .am button.bn { background:#7a1226; box-shadow:inset 0 0 0 1px #ff6b81; margin-inline-start:auto; }
-  .msg.punished .txt { opacity:.55; }
-  .msg.deleted .txt { text-decoration:line-through; opacity:.6; }
-  .msg .delby { color:var(--muted); font-size:.8em; margin-inline-start:8px; direction:ltr; unicode-bidi:isolate; white-space:nowrap; }
   #card { position:fixed; inset:0; background:rgba(8,6,14,.72); display:flex; align-items:center; justify-content:center; z-index:50; padding:14px; }
   #card[hidden] { display:none; }
   #card .cb { background:var(--panel); border:1px solid var(--line); border-radius:14px; width:min(520px,100%); max-height:86vh; display:flex; flex-direction:column; overflow:hidden; }
@@ -134,6 +130,8 @@
   .pin .unpin { position:absolute; right:6px; top:6px; border:0; background:none; color:var(--muted); cursor:pointer; font-size:14px; }
   .pin .unpin:hover { color:#fff; }
   .pin .pinic { margin-right:6px; }
+  .pin.tw { border-color:#9146ff; background:linear-gradient(90deg,rgba(145,70,255,.38),var(--panel) 80%); }
+  .pin .pinby { font-size:12px; color:var(--muted); margin-top:2px; }
 </style>
 </head>
 <body>
@@ -288,10 +286,30 @@ const joined = new Map();
 // تثبيت الرسائل (يتحفظ في المتصفح، أقصى 3)
 const PINS = [];
 try { PINS.push(...JSON.parse(store.get('pins') || '[]')); } catch {}
+// الرسالة المثبتة في تويتش نفسه (يثبتها مشرف أو صاحب القناة من تويتش)
+let TWPIN = null;
+function twPinHtml(p) {
+  const frags = (p.message && p.message.fragments) || [];
+  const body = frags.length
+    ? frags.map(f => f.type === 'emote' && f.emote ? `<img class="emote" alt="${esc(f.text)}" src="https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(f.emote.id)}/default/dark/1.0">` : linkify(f.text || '')).join('')
+    : linkify((p.message && p.message.text) || '');
+  return `<div class="pin tw"><button class="unpin" data-tw="1" title="إلغاء التثبيت من تويتش" type="button">✕</button><span class="pinic">📌</span><span class="plat" style="color:var(--twitch)">${PLAT.twitch}</span> <b>${esc(p.sender_user_name || p.sender_user_login || '')}</b>: <span class="txt">${body}</span><div class="pinby">مثبتة في تويتش${p.pinned_by_user_name ? ' بواسطة ' + esc(p.pinned_by_user_name) : ''}</div></div>`;
+}
+async function pollTwPin() {
+  if (!tw.token || !tw.userId || !tw.chanId) return;
+  try {
+    const j = await helix('GET', 'chat/pins?' + q());
+    const d = (j.data && j.data[0]) || null;
+    const key = x => (x ? x.message_id + '|' + x.updated_at : '');
+    if (key(d) !== key(TWPIN)) { TWPIN = d; renderPins(); }
+  } catch {}
+}
 function renderPins() {
   const box = $('#pins');
-  box.innerHTML = PINS.map((p, i) => `<div class="pin"><button class="unpin" data-i="${i}" title="إلغاء التثبيت" type="button">✕</button><span class="pinic">📌</span>${p.html}</div>`).join('');
-  box.hidden = !PINS.length;
+  const local = PINS.map((p, i) => (TWPIN && p.mid && p.mid === TWPIN.message_id) ? '' :
+    `<div class="pin"><button class="unpin" data-i="${i}" title="إلغاء التثبيت" type="button">✕</button><span class="pinic">📌</span>${p.html}</div>`).join('');
+  box.innerHTML = (TWPIN ? twPinHtml(TWPIN) : '') + local;
+  box.hidden = !PINS.length && !TWPIN;
   store.set('pins', JSON.stringify(PINS));
 }
 async function pinMsg(el) {
@@ -306,11 +324,17 @@ async function pinMsg(el) {
   if (!mid) { toast('تم تثبيت الرسالة 📌'); return; }
   // رسالة تويتش: نثبتها بعد في شات تويتش نفسه (تثبيت تويتش الرسمي، رسالة وحدة بس في نفس الوقت)
   if (!tw.userId) { toast('تثبّتت عندك بس. اربط حساب تويتش (الزر تحت) عشان تتثبت في تويتش نفسه'); return; }
-  try { await helix('PUT', `chat/pins?${q()}&message_id=${encodeURIComponent(mid)}`); toast('تم التثبيت في تويتش 📌'); }
+  try { await helix('PUT', `chat/pins?${q()}&message_id=${encodeURIComponent(mid)}`); toast('تم التثبيت في تويتش 📌'); pollTwPin(); }
   catch (err) { toast('تثبيت تويتش: ' + err.message); }
 }
 $('#pins').onclick = async e => {
   const b = e.target.closest('.unpin'); if (!b) return;
+  if (b.dataset.tw) {
+    const t = TWPIN; if (!t) return;
+    try { await helix('DELETE', `chat/pins?${q()}&message_id=${encodeURIComponent(t.message_id)}`); TWPIN = null; renderPins(); toast('انشال التثبيت من تويتش'); }
+    catch (err) { toast(err.message); }
+    return;
+  }
   const p = PINS.splice(+b.dataset.i, 1)[0];
   renderPins();
   if (p && p.mid && tw.userId) {
@@ -489,41 +513,6 @@ function startServerFeed() {
 }
 
 // ---------- تويتش: قراءة الشات (بدون تسجيل دخول) ----------
-// الرسالة المحذوفة تبقى ظاهرة مشطوبة مع (Deleted by ...) مثل تويتش
-function markDeleted(mid, by) {
-  if (!mid) return;
-  const el = [...feed.querySelectorAll('.msg[data-mid]')].find(x => x.dataset.mid === mid);
-  if (!el || el.classList.contains('deleted')) return;
-  el.classList.add('deleted'); el.classList.remove('open');
-  const who = by || el.dataset.delby || '';
-  const tag = document.createElement('span');
-  tag.className = 'delby'; tag.textContent = who ? `(Deleted by ${who})` : '(Deleted)';
-  const t = el.querySelector('.txt'); if (t) t.after(tag); else el.appendChild(tag);
-  el.querySelectorAll('button[data-act="del"]').forEach(x => x.remove());
-}
-// تايم أوت / باند: الرسائل تنخفت ويطلع (10:00 Timeout by ...) أو (Banned by ...) مثل تويتش
-function fmtDur(s) {
-  s = +s || 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, z = n => String(n).padStart(2, '0');
-  return h ? `${h}:${z(m)}:${z(x)}` : `${m}:${z(x)}`;
-}
-function onClearChat(target, tags) {
-  if (!target) { render({ source: 'twitch', type: 'notice', text: 'تم مسح الشات' }); return; }
-  const uid = tags['target-user-id'], dur = tags['ban-duration'];
-  const act = MODACT.get(uid); const by = act && Date.now() - act.t < 20000 ? act.by : '';
-  const lg = target.toLowerCase();
-  const els = [...feed.querySelectorAll('.msg[data-login]')].filter(x => x.dataset.login.toLowerCase() === lg);
-  els.forEach(x => x.classList.add('punished'));
-  const last = els.reverse().find(x => !x.classList.contains('deleted') && !x.querySelector('.delby'));
-  if (last) {
-    const tag = document.createElement('span');
-    tag.className = 'delby';
-    tag.textContent = dur ? `(${fmtDur(dur)} Timeout${by ? ' by ' + by : ''})` : `(Banned${by ? ' by ' + by : ''})`;
-    const t = last.querySelector('.txt'); if (t) t.after(tag); else last.appendChild(tag);
-  }
-  render({ source: 'twitch', type: 'notice', text: dur
-    ? (by ? `${by} timed out ${target} for ${dur} seconds.` : `${target} was timed out for ${dur} seconds.`)
-    : (by ? `${by} banned ${target}.` : `${target} was banned.`) });
-}
 let histLoaded = false;
 function startTwitchChat() {
   const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
@@ -533,12 +522,10 @@ function startTwitchChat() {
     ws.send('JOIN #' + cfg.twitch.toLowerCase());
   };
   const handleLine = line => {
-    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN|CLEARMSG|CLEARCHAT) #\S+(?: :(.*))?$/);
+    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN) #\S+(?: :(.*))?$/);
     if (!m) return;
     const tags = {};
     (m[1] || '').split(';').forEach(p => { const i = p.indexOf('='); tags[p.slice(0, i)] = p.slice(i + 1); });
-    if (m[3] === 'CLEARCHAT') { onClearChat(m[4] || '', tags); return; }
-    if (m[3] === 'CLEARMSG') { markDeleted(tags['target-msg-id'], null); return; }
     if (m[3] === 'JOIN') { S.twitch.status = 'متصل'; renderStats(); return; }
     if (m[3] === 'USERNOTICE') {
       const sys = (tags['system-msg'] || '').replace(/\\s/g, ' ');
@@ -594,9 +581,7 @@ function readAuthHash() {
   history.replaceState(null, '', location.pathname);
 }
 
-const MODACT = new Map(); // آيدي الشخص -> من نفّذ عليه تايم أوت/باند من هنا
 async function helix(method, path, body) {
-  if (method === 'POST' && path.startsWith('moderation/bans') && body && body.data && body.data.user_id) MODACT.set(String(body.data.user_id), { by: tw.login, t: Date.now() });
   const r = await fetch('https://api.twitch.tv/helix/' + path, {
     method,
     headers: { Authorization: 'Bearer ' + tw.token, 'Client-Id': cfg.twitchClientId, 'Content-Type': 'application/json' },
@@ -606,8 +591,6 @@ async function helix(method, path, body) {
     const j = await r.json().catch(() => ({})), msg = String(j.message || '');
     // تويتش يرجّع 401 كمان لو الصلاحية ناقصة، فلا نفك الربط في هذي الحالة
     if (/scope/i.test(msg)) throw new Error('صلاحية ناقصة في ربط تويتش (' + msg + ')، اضغط خروج ثم اربط من جديد');
-    // نفك الربط فقط لو التوكن نفسه منتهي/غير صالح، أي 401 ثاني (مثل عدم تطابق user_id) نعرض رسالته كما هي
-    if (!/invalid oauth|oauth token|expired/i.test(msg)) throw new Error(msg || 'خطأ 401');
     store.del('tw_token'); tw.userId = null;
     if (esWs) { const w = esWs; esWs = null; try { w.close(); } catch {} }
     setupBar();
@@ -627,7 +610,7 @@ async function doAction(act, el) {
   const uid = el.dataset.uid, name = el.dataset.login, mid = el.dataset.mid;
   if (act === 'to') { await helix('POST', 'moderation/bans?' + q(), { data: { user_id: uid, duration: 600 } }); toast(`تايم أوت 10 دقايق: ${name}`); }
   if (act === 'ban') { if (!confirm(`حظر ${name} نهائياً؟`)) return; await helix('POST', 'moderation/bans?' + q(), { data: { user_id: uid } }); toast(`تم حظر ${name}`); }
-  if (act === 'del') { el.dataset.delby = tw.login || ''; await helix('DELETE', `moderation/chat?${q()}&message_id=${mid}`); markDeleted(mid, tw.login); toast('تم حذف الرسالة'); }
+  if (act === 'del') { await helix('DELETE', `moderation/chat?${q()}&message_id=${mid}`); toast('تم حذف الرسالة'); }
   if (act === 'so') { await helix('POST', `chat/shoutouts?from_broadcaster_id=${tw.chanId}&to_broadcaster_id=${uid}&moderator_id=${tw.userId}`); toast(`شوت أوت لـ ${name}`); }
 }
 
@@ -666,7 +649,7 @@ feed.addEventListener('click', async e => {
 // ---------- AutoMod (تويتش): رسائل محجوزة للمراجعة ----------
 const AM = new Map();
 const AM_CAT = { aggression: 'عدوانية', bullying: 'تنمّر', disability: 'تمييز ضد الإعاقة', misogyny: 'كراهية النساء', race_ethnicity_or_religion: 'عنصرية / دين',
-  sexuality_sex_or_gender: 'تمييز جنسي / جندري', sex_based_terms: 'محتوى جنسي', swearing: 'شتائم' };
+  sexuality_sex_or_gender: 'تمييز جنسي / جندري', sex_based_terms: 'محتوى جنسي', swearing: 'شتائم', smartdetection: 'كشف ذكي' };
 function amReason(e) {
   if (e.reason === 'blocked_term') return 'كلمة محظورة';
   if (e.reason === 'blocked_link') return 'رابط محظور';
@@ -680,7 +663,7 @@ function renderAM() {
   box.innerHTML = [...AM.values()].map(({ ev }) => `<div class="am" data-mid="${esc(ev.message_id)}">
     <div class="amh">🛡️ AutoMod · <b>${esc(ev.user_name || ev.user_login)}</b> · ${esc(amReason(ev))}</div>
     <div class="amt">${esc((ev.message && ev.message.text) || '')}</div>
-    <div class="amb"><button class="ok" data-am="ALLOW" type="button">✅ موافقة</button><button class="no" data-am="DENY" type="button">❌ رفض</button><button class="bn" data-am="BAN" type="button" title="رفض الرسالة وحظر الشخص نهائياً">🚫 باند</button></div></div>`).join('');
+    <div class="amb"><button class="ok" data-am="ALLOW" type="button">✅ موافقة</button><button class="no" data-am="DENY" type="button">❌ رفض</button></div></div>`).join('');
 }
 function amDrop(mid) { const it = AM.get(mid); if (it) clearTimeout(it.timer); AM.delete(mid); renderAM(); }
 function amEvent(type, e) {
@@ -697,16 +680,10 @@ function amEvent(type, e) {
 $('#automod').onclick = async e => {
   const b = e.target.closest('button[data-am]'); if (!b) return;
   const card = b.closest('.am'), mid = card.dataset.mid, it = AM.get(mid); if (!it) return;
-  const isBan = b.dataset.am === 'BAN';
-  const who = it.ev.user_name || it.ev.user_login;
-  if (isBan && !confirm(`حظر ${who} نهائياً ورفض رسالته؟`)) return;
   card.querySelectorAll('button').forEach(x => { x.disabled = true; });
   try {
-    await helix('POST', 'moderation/automod/message', { user_id: tw.userId, msg_id: mid, action: isBan ? 'DENY' : b.dataset.am });
-    if (isBan) {
-      await helix('POST', 'moderation/bans?' + q(), { data: { user_id: it.ev.user_id, reason: 'AutoMod' } });
-      toast(`تم رفض الرسالة وحظر ${who} 🚫`);
-    } else toast(b.dataset.am === 'ALLOW' ? 'تمت الموافقة على الرسالة ✅' : 'تم رفض الرسالة ❌');
+    await helix('POST', 'moderation/automod/message', { user_id: tw.userId, msg_id: mid, action: b.dataset.am });
+    toast(b.dataset.am === 'ALLOW' ? 'تمت الموافقة على الرسالة ✅' : 'تم رفض الرسالة ❌');
     amDrop(mid);
   } catch (err) {
     toast(err.message);
@@ -823,6 +800,7 @@ async function setupBar() {
   startServerFeed();
   startTwitchChat();
   pollTwitchStats(); setInterval(pollTwitchStats, 30000);
+  pollTwPin(); setInterval(pollTwPin, 8000);
   setupBar();
 })();
 </script>
