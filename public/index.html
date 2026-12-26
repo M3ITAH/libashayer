@@ -123,6 +123,12 @@
   #card .cl { overflow-y:auto; padding:8px 14px 14px; display:flex; flex-direction:column; gap:6px; }
   #card .cl .m { background:rgba(255,255,255,.06); padding:6px 10px; border-radius:8px; unicode-bidi:plaintext; overflow-wrap:anywhere; line-height:1.7; }
   #card .cl .none { color:var(--muted); font-size:14px; }
+  /* ===== حذف / تايم أوت / حظر ===== */
+  .msg.deleted .txt { opacity:.45; text-decoration:line-through; }
+  .delmark { color:var(--muted); font-size:13px; margin-inline-start:8px; white-space:nowrap; }
+  .msg.modnote { color:#cfc8e6; border-inline-start:3px solid #6b6584; padding-inline-start:10px; font-size:15px; unicode-bidi:plaintext; }
+  .ubtn { font:inherit; font-size:12px; font-weight:700; border:0; border-radius:6px; padding:2px 8px; margin-inline-start:6px; background:#1f8f4e; color:#fff; cursor:pointer; vertical-align:middle; }
+  .ubtn:disabled { opacity:.5; cursor:default; }
   /* ===== الرسائل المثبتة ===== */
   #pins { margin:0 10px 6px; display:flex; flex-direction:column; gap:4px; max-height:35%; overflow-y:auto; direction:ltr; }
   #pins[hidden] { display:none; }
@@ -522,11 +528,18 @@ function startTwitchChat() {
     ws.send('JOIN #' + cfg.twitch.toLowerCase());
   };
   const handleLine = line => {
-    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN) #\S+(?: :(.*))?$/);
+    const m = line.match(/^(?:@(\S+) )?:(\S+?)(?:!\S+)? (PRIVMSG|USERNOTICE|JOIN|CLEARMSG|CLEARCHAT) #\S+(?: :(.*))?$/);
     if (!m) return;
     const tags = {};
     (m[1] || '').split(';').forEach(p => { const i = p.indexOf('='); tags[p.slice(0, i)] = p.slice(i + 1); });
     if (m[3] === 'JOIN') { S.twitch.status = 'متصل'; renderStats(); return; }
+    if (m[3] === 'CLEARMSG') { markDeleted(tags['target-msg-id'], ''); return; }
+    if (m[3] === 'CLEARCHAT') {
+      const uid = tags['target-user-id'];
+      if (!uid) { if (!esWs) modNotice('🧹 تم مسح الشات'); return; }
+      markBanned(uid, m[4] || '', tags['ban-duration'] ? 'timeout' : 'ban', '', tags['ban-duration']);
+      return;
+    }
     if (m[3] === 'USERNOTICE') {
       const sys = (tags['system-msg'] || '').replace(/\\s/g, ' ');
       if (sys) render({ source: 'twitch', type: 'notice', text: sys + (m[4] ? ' — ' + m[4] : '') });
@@ -636,6 +649,7 @@ async function submit(text) {
 
 feed.addEventListener('click', async e => {
   const msg = e.target.closest('.msg'); if (!msg) return;
+  const ub = e.target.closest('.ubtn'); if (ub) { unbanUser(ub); return; }
   const nameEl = e.target.closest('.name');
   if (nameEl && msg.dataset.pk) { openCard(msg.dataset.pk); return; }
   const b = e.target.closest('button[data-act]');
@@ -645,6 +659,58 @@ feed.addEventListener('click', async e => {
   if (!tw.userId) { toast('اربط حساب تويتش أول (الزر اللي تحت)'); return; }
   try { await doAction(b.dataset.act, msg); } catch (err) { toast(err.message); }
 });
+
+// ---------- حذف / تايم أوت / حظر: يبان في الشات ----------
+const fmtDur = sec => { sec = Math.max(0, Math.round(sec)); return sec < 60 ? sec + ' ثانية' : sec < 3600 ? (Math.round(sec / 60) === 1 ? 'دقيقة' : Math.round(sec / 60) + ' دقايق') : sec < 86400 ? Math.round(sec / 3600) + ' ساعة' : Math.round(sec / 86400) + ' يوم'; };
+function modNotice(html) { add({ source: 'twitch' }, 'modnote', html); }
+const rowsOf = fn => Array.from(feed.children).filter(el => el.dataset && fn(el));
+function markDeleted(mid, by) {
+  if (!mid) return;
+  rowsOf(el => el.dataset.mid === mid).forEach(el => {
+    el.classList.add('deleted');
+    let mk = el.querySelector('.delmark');
+    if (!mk) { mk = document.createElement('span'); mk.className = 'delmark'; el.appendChild(mk); }
+    mk.textContent = by ? `(محذوفة بواسطة ${by})` : '(محذوفة)';
+  });
+}
+function ubtnHtml(uid, kind) { return tw.userId && uid ? `<button class="ubtn" type="button" data-ub="${esc(uid)}">${kind === 'timeout' ? 'رفع التايم أوت' : 'UNBAN'}</button>` : ''; }
+function markBanned(uid, name, kind, by, dur) {
+  rowsOf(el => el.dataset.uid === uid && el.dataset.src === 'twitch' && !el.querySelector('.ubtn')).forEach(el => {
+    const nm = el.querySelector('.name'), b = ubtnHtml(uid, kind);
+    if (nm && b) nm.insertAdjacentHTML('afterend', b);
+  });
+  if (!esWs) {   // بدون ربط ما نعرف اسم المشرف، فنكتفي بسطر بسيط
+    modNotice(kind === 'timeout' ? `⏱ تايم أوت <b>${esc(name)}</b>${dur ? ' لمدة ' + fmtDur(dur) : ''} ${ubtnHtml(uid, kind)}` : `🚫 تم حظر <b>${esc(name)}</b> ${ubtnHtml(uid, kind)}`);
+  }
+}
+function unmarkBanned(uid) { document.querySelectorAll(`.ubtn[data-ub="${uid}"]`).forEach(b => b.remove()); }
+async function unbanUser(btn) {
+  const uid = btn.dataset.ub; if (!uid) return;
+  if (!tw.userId) { toast('اربط حساب تويتش أول'); return; }
+  btn.disabled = true;
+  try { await helix('DELETE', `moderation/bans?${q()}&user_id=${encodeURIComponent(uid)}`); unmarkBanned(uid); toast('تم رفع الحظر ✅'); }
+  catch (err) { btn.disabled = false; toast(err.message); if (/not banned|isn't banned|not timed/i.test(err.message)) unmarkBanned(uid); }
+}
+// حدث المودريشن الرسمي من تويتش (فيه اسم المشرف)
+function modEvent(e) {
+  const mod = e.moderator_user_name || e.moderator_user_login || 'مشرف', a = e.action;
+  const who = o => (o && (o.user_name || o.user_login)) || '';
+  if (a === 'delete' && e.delete) {
+    markDeleted(e.delete.message_id, mod);
+    modNotice(`🗑️ <b>${esc(mod)}</b> حذف رسالة <b>${esc(who(e.delete))}</b>`);
+  } else if (a === 'timeout' && e.timeout) {
+    const secs = e.timeout.expires_at ? (new Date(e.timeout.expires_at) - Date.now()) / 1000 : 0;
+    modNotice(`⏱ <b>${esc(mod)}</b> أعطى <b>${esc(who(e.timeout))}</b> تايم أوت${secs > 0 ? ' لمدة ' + fmtDur(secs) : ''}${e.timeout.reason ? ' — ' + esc(e.timeout.reason) : ''} ${ubtnHtml(e.timeout.user_id, 'timeout')}`);
+    markBanned(e.timeout.user_id, who(e.timeout), 'timeout', mod, secs);
+  } else if (a === 'ban' && e.ban) {
+    modNotice(`🚫 <b>${esc(mod)}</b> حظر <b>${esc(who(e.ban))}</b>${e.ban.reason ? ' — ' + esc(e.ban.reason) : ''} ${ubtnHtml(e.ban.user_id, 'ban')}`);
+    markBanned(e.ban.user_id, who(e.ban), 'ban', mod);
+  } else if ((a === 'unban' && e.unban) || (a === 'untimeout' && e.untimeout)) {
+    const o = e.unban || e.untimeout;
+    unmarkBanned(o.user_id);
+    modNotice(`✅ <b>${esc(mod)}</b> ${a === 'unban' ? 'رفع الحظر عن' : 'رفع التايم أوت عن'} <b>${esc(who(o))}</b>`);
+  } else if (a === 'clear') modNotice(`🧹 <b>${esc(mod)}</b> مسح الشات`);
+}
 
 // ---------- AutoMod (تويتش): رسائل محجوزة للمراجعة ----------
 const AM = new Map();
@@ -667,6 +733,7 @@ function renderAM() {
 }
 function amDrop(mid) { const it = AM.get(mid); if (it) clearTimeout(it.timer); AM.delete(mid); renderAM(); }
 function amEvent(type, e) {
+  if (type === 'channel.moderate') { if (e) modEvent(e); return; }
   if (!e || !e.message_id) return;
   if (type === 'automod.message.hold') {
     if (AM.has(e.message_id)) return;
@@ -700,8 +767,11 @@ async function amSubscribe(sid) {
       try { await sub(type, '1'); } catch (e2) { if (!/already exists/i.test(e2.message)) throw e2; }
     }
   };
-  try { await both('automod.message.hold'); await both('automod.message.update'); toast('AutoMod شغال 🛡️'); }
-  catch (err) { toast('AutoMod: ' + err.message); }
+  if (tw.scopes.includes('moderator:manage:automod')) {
+    try { await both('automod.message.hold'); await both('automod.message.update'); toast('AutoMod شغال 🛡️'); }
+    catch (err) { toast('AutoMod: ' + err.message); }
+  }
+  try { await both('channel.moderate'); } catch (err) { toast('أحداث الحذف والحظر: ' + err.message); }
 }
 let esWs = null;
 function startAutomod() { connectEventSub('wss://eventsub.wss.twitch.tv/ws', null); }
@@ -790,8 +860,8 @@ async function setupBar() {
   $('#send').onclick = go;
   $('#msg').onkeydown = e => { if (e.key === 'Enter') go(); };
   $('#out').onclick = e => { e.preventDefault(); logout(); };
-  if (tw.scopes.includes('moderator:manage:automod')) startAutomod();
-  else { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'تفعيل AutoMod'; b.title = 'إعادة ربط تويتش مرة وحدة عشان تظهر رسائل AutoMod وتوافق أو ترفض'; b.onclick = login; bar.appendChild(b); }
+  startAutomod();
+  if (!tw.scopes.includes('moderator:manage:automod')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'تفعيل AutoMod'; b.title = 'إعادة ربط تويتش مرة وحدة عشان تظهر رسائل AutoMod وتوافق أو ترفض'; b.onclick = login; bar.appendChild(b); }
 }
 
 (async function init() {
